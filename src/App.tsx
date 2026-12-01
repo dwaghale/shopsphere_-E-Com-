@@ -13,7 +13,9 @@ import Register from './pages/Register'
 import Profile from './pages/Profile'
 import { useAuth } from './context/AuthContext'
 import ProtectedRoute from './components/ProtectedRoute'
+import AdminRoute from './components/AdminRoute'
 import OrderDetails from './pages/OrderDetails'
+import AdminDashboard from './pages/AdminDashboard'
 import './App.css'
 
 function HomePage() {
@@ -84,6 +86,15 @@ function HomePage() {
 
           {user ? (
             <>
+              {user.role === 'admin' && (
+                <button
+                  className="icon-button"
+                  onClick={() => navigate('/admin')}
+                >
+                  ADMIN
+                </button>
+              )}
+
               <button
                 className="icon-button"
                 onClick={() => navigate('/profile')}
@@ -258,6 +269,10 @@ function App() {
         <Route path="/checkout" element={<Checkout />} />
         <Route path="/orders/:id" element={<OrderDetails />} />
       </Route>
+
+      <Route element={<AdminRoute />}>
+  <Route path="/admin" element={<AdminDashboard />} />
+</Route>
 
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<Register />} />
