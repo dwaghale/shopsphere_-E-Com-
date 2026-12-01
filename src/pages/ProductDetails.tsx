@@ -1,7 +1,7 @@
-
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import axios from 'axios'
 import { Link, useParams } from 'react-router-dom'
-import { products } from '../data/products'
+import type { Product } from '../data/products'
 import { useCart } from '../context/CartContext'
 import './ProductDetails.css'
 
@@ -9,13 +9,51 @@ function ProductDetails() {
   const { id } = useParams()
   const { addToCart } = useCart()
 
-  const product = products.find(
-    (item) => item.id === Number(id)
-  )
+  const [product, setProduct] = useState<Product | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
 
   const [selectedSize, setSelectedSize] = useState('')
   const [quantity, setQuantity] = useState(1)
   const [added, setAdded] = useState(false)
+
+  useEffect(() => {
+    const fetchProduct = async () => {
+      try {
+        setLoading(true)
+        setError('')
+        setProduct(null)
+
+        const response = await axios.get(`/api/products/${id}`)
+        setProduct(response.data.product)
+      } catch {
+        setError('Unable to load this product. Please try again.')
+      } finally {
+        setLoading(false)
+      }
+    }
+
+    if (id) {
+      fetchProduct()
+    }
+  }, [id])
+
+  if (loading) {
+    return (
+      <div className="not-found">
+        <h2>Loading product...</h2>
+      </div>
+    )
+  }
+
+  if (error) {
+    return (
+      <div className="not-found">
+        <h2>{error}</h2>
+        <Link to="/">Return to homepage</Link>
+      </div>
+    )
+  }
 
   if (!product) {
     return (
@@ -49,7 +87,6 @@ function ProductDetails() {
       </div>
 
       <div className="details-layout">
-
         <div className="details-image">
           <img src={product.image} alt={product.name} />
           <span className="image-label">SHOPSPHERE COLLECTION</span>
@@ -75,7 +112,11 @@ function ProductDetails() {
           <div className="size-section">
             <div className="section-heading">
               <h3>Select Size</h3>
-              <span>{selectedSize ? `Selected: ${selectedSize}` : 'Choose your size'}</span>
+              <span>
+                {selectedSize
+                  ? `Selected: ${selectedSize}`
+                  : 'Choose your size'}
+              </span>
             </div>
 
             <div className="size-options">

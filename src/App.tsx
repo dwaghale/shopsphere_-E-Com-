@@ -1,8 +1,9 @@
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import axios from 'axios'
 import { Link, Route, Routes, useNavigate } from 'react-router-dom'
 import { useCart } from './context/CartContext'
-import { products } from './data/products'
+import type { Product } from './data/products'
 import ProductDetails from './pages/ProductDetails'
 import Cart from './pages/Cart'
 import Checkout from './pages/Checkout'
@@ -17,9 +18,28 @@ import './App.css'
 
 function HomePage() {
   const [activeCategory, setActiveCategory] = useState('All')
+  const [products, setProducts] = useState<Product[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+
   const { totalItems } = useCart()
   const navigate = useNavigate()
   const { user, logout } = useAuth()
+
+  useEffect(() => {
+    const fetchProducts = async () => {
+      try {
+        const response = await axios.get('/api/products')
+        setProducts(response.data.products)
+      } catch {
+        setError('Unable to load products. Please try again.')
+      } finally {
+        setLoading(false)
+      }
+    }
+
+    fetchProducts()
+  }, [])
 
   const filteredProducts =
     activeCategory === 'All'
@@ -48,48 +68,48 @@ function HomePage() {
         </nav>
 
         <div className="nav-actions">
-  <button
-    className="icon-button"
-    onClick={() => navigate('/')}
-  >
-    SEARCH
-  </button>
+          <button
+            className="icon-button"
+            onClick={() => navigate('/')}
+          >
+            SEARCH
+          </button>
 
-  <button
-    className="bag-button"
-    onClick={() => navigate('/cart')}
-  >
-    BAG ({totalItems})
-  </button>
+          <button
+            className="bag-button"
+            onClick={() => navigate('/cart')}
+          >
+            BAG ({totalItems})
+          </button>
 
-  {user ? (
-    <>
-      <button
-        className="icon-button"
-        onClick={() => navigate('/profile')}
-      >
-        {user.name.toUpperCase()}
-      </button>
+          {user ? (
+            <>
+              <button
+                className="icon-button"
+                onClick={() => navigate('/profile')}
+              >
+                {(user.name || user.email || 'ACCOUNT').toUpperCase()}
+              </button>
 
-      <button
-        className="icon-button"
-        onClick={() => {
-          logout()
-          navigate('/login')
-        }}
-      >
-        LOG OUT
-      </button>
-    </>
-  ) : (
-    <button
-      className="icon-button"
-      onClick={() => navigate('/login')}
-    >
-      ACCOUNT
-    </button>
-  )}
-</div>
+              <button
+                className="icon-button"
+                onClick={() => {
+                  logout()
+                  navigate('/login')
+                }}
+              >
+                LOG OUT
+              </button>
+            </>
+          ) : (
+            <button
+              className="icon-button"
+              onClick={() => navigate('/login')}
+            >
+              ACCOUNT
+            </button>
+          )}
+        </div>
       </header>
 
       <main>
@@ -153,39 +173,47 @@ function HomePage() {
           </div>
 
           <div className="product-grid">
-            {filteredProducts.map((product) => (
-              <article className="product-card" key={product.id}>
-                <Link
-                  to={`/products/${product.id}`}
-                  className="product-image-wrap"
-                >
-                  <img src={product.image} alt={product.name} />
+            {loading ? (
+              <p>Loading products...</p>
+            ) : error ? (
+              <p>{error}</p>
+            ) : filteredProducts.length === 0 ? (
+              <p>No products available in this category.</p>
+            ) : (
+              filteredProducts.map((product) => (
+                <article className="product-card" key={product.id}>
+                  <Link
+                    to={`/products/${product.id}`}
+                    className="product-image-wrap"
+                  >
+                    <img src={product.image} alt={product.name} />
 
-                  {product.tag && (
-                    <span className="product-tag">
-                      {product.tag}
+                    {product.tag && (
+                      <span className="product-tag">
+                        {product.tag}
+                      </span>
+                    )}
+
+                    <span className="add-button">
+                      VIEW PRODUCT ↗
                     </span>
-                  )}
+                  </Link>
 
-                  <span className="add-button">
-                    VIEW PRODUCT ↗
-                  </span>
-                </Link>
+                  <div className="product-info">
+                    <div>
+                      <h3>{product.name}</h3>
+                      <p>
+                        {product.category} · ShopSphere Essentials
+                      </p>
+                    </div>
 
-                <div className="product-info">
-                  <div>
-                    <h3>{product.name}</h3>
-                    <p>
-                      {product.category} · ShopSphere Essentials
-                    </p>
+                    <span>
+                      ₹{product.price.toLocaleString('en-IN')}
+                    </span>
                   </div>
-
-                  <span>
-                    ₹{product.price.toLocaleString('en-IN')}
-                  </span>
-                </div>
-              </article>
-            ))}
+                </article>
+              ))
+            )}
           </div>
         </section>
 
@@ -217,7 +245,6 @@ function HomePage() {
   )
 }
 
-
 function App() {
   return (
     <Routes>
@@ -226,20 +253,16 @@ function App() {
       <Route path="/cart" element={<Cart />} />
       <Route path="/order-success" element={<OrderSuccess />} />
 
-      {/* Protected routes */}
       <Route element={<ProtectedRoute />}>
         <Route path="/profile" element={<Profile />} />
         <Route path="/checkout" element={<Checkout />} />
+        <Route path="/orders/:id" element={<OrderDetails />} />
       </Route>
 
-      {/* Authentication routes */}
-    
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<Register />} />
-      <Route path="/orders/:id" element={<OrderDetails />} />
     </Routes>
   )
 }
-
 
 export default App

@@ -1,7 +1,7 @@
 
 import crypto from 'crypto'
 import Order from '../models/Order.js'
-import { products } from '../data/products.js'
+import Product from '../models/Product.js'
 
 // Create a new order
 export const createOrder = async (req, res) => {
@@ -34,48 +34,47 @@ export const createOrder = async (req, res) => {
       }
     }
 
-    // Verify products using the backend product catalog
-    const verifiedItems = []
+   // Verify products using MongoDB
+const verifiedItems = []
 
-    for (const item of items) {
-      const product = products.find(
-        (product) => product.id === Number(item.id)
-      )
+for (const item of items) {
+  const product = await Product.findOne({
+    id: Number(item.id),
+  })
 
-      if (!product) {
-        return res.status(400).json({
-          message: 'Invalid product in cart.',
-        })
-      }
+  if (!product) {
+    return res.status(400).json({
+      message: 'Invalid product in cart.',
+    })
+  }
 
-      const quantity = Number(item.quantity)
+  const quantity = Number(item.quantity)
 
-      if (!Number.isInteger(quantity) || quantity < 1 || quantity > 20) {
-        return res.status(400).json({
-          message: 'Invalid product quantity.',
-        })
-      }
+  if (!Number.isInteger(quantity) || quantity < 1 || quantity > 20) {
+    return res.status(400).json({
+      message: 'Invalid product quantity.',
+    })
+  }
 
-      if (
-        typeof item.selectedSize !== 'string' ||
-        !item.selectedSize.trim()
-      ) {
-        return res.status(400).json({
-          message: 'Invalid product size.',
-        })
-      }
+  if (
+    typeof item.selectedSize !== 'string' ||
+    !item.selectedSize.trim()
+  ) {
+    return res.status(400).json({
+      message: 'Invalid product size.',
+    })
+  }
 
-      // Use trusted product details from the backend
-      verifiedItems.push({
-        id: product.id,
-        name: product.name,
-        category: product.category,
-        price: product.price,
-        image: product.image,
-        selectedSize: item.selectedSize.trim(),
-        quantity,
-      })
-    }
+  verifiedItems.push({
+    id: product.id,
+    name: product.name,
+    category: product.category,
+    price: product.price,
+    image: product.image,
+    selectedSize: item.selectedSize.trim(),
+    quantity,
+  })
+}
 
     // Validate payment method
     if (paymentMethod && paymentMethod !== 'Cash on Delivery') {

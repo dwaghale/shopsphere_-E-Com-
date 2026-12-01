@@ -1,4 +1,3 @@
-
 export const products = [
   {
     id: 1,
@@ -6,6 +5,9 @@ export const products = [
     category: 'Men',
     price: 2499,
     image: 'https://images.unsplash.com/photo-1603252109303-2751441dd157?w=700',
+    tag: 'BESTSELLER',
+    description:
+      'A timeless cotton shirt designed for effortless everyday styling.',
   },
   {
     id: 2,
@@ -13,6 +15,9 @@ export const products = [
     category: 'Women',
     price: 3299,
     image: 'https://images.unsplash.com/photo-1539008835657-9e8e9680c956?w=700',
+    tag: 'NEW ARRIVAL',
+    description:
+      'A versatile dress with a minimal silhouette for modern wardrobes.',
   },
   {
     id: 3,
@@ -20,6 +25,8 @@ export const products = [
     category: 'Men',
     price: 4599,
     image: 'https://images.unsplash.com/photo-1591047139829-d91aecb6caea?w=700',
+    description:
+      'A contemporary jacket combining comfort and understated style.',
   },
   {
     id: 4,
@@ -27,5 +34,7 @@ export const products = [
     category: 'Women',
     price: 2899,
     image: 'https://images.unsplash.com/photo-1483985988355-763728e1935b?w=700',
+    description:
+      'A fresh seasonal look for everyday occasions.',
   },
 ]

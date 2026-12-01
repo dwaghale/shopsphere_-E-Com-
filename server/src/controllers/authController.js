@@ -109,6 +109,7 @@ export const loginUser = async (req, res) => {
  }
 }
 
+
 export const getCurrentUser = async (req, res) => {
   try {
     const user = await User.findById(req.user.id)
@@ -125,6 +126,7 @@ export const getCurrentUser = async (req, res) => {
         id: user._id,
         name: user.name,
         email: user.email,
+        role: user.role,
       },
     })
   } catch (error) {
@@ -135,3 +137,4 @@ export const getCurrentUser = async (req, res) => {
     })
   }
 }
+

@@ -13,6 +13,7 @@ type User = {
   id?: string
   name: string
   email: string
+  role: 'customer' | 'admin'
 }
 
 type AuthContextType = {
