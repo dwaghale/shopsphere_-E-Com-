@@ -7,12 +7,19 @@ import ProductDetails from './pages/ProductDetails'
 import Cart from './pages/Cart'
 import Checkout from './pages/Checkout'
 import OrderSuccess from './pages/OrderSuccess'
+import Login from './pages/Login'
+import Register from './pages/Register'
+import Profile from './pages/Profile'
+import { useAuth } from './context/AuthContext'
+import ProtectedRoute from './components/ProtectedRoute'
+import OrderDetails from './pages/OrderDetails'
 import './App.css'
 
 function HomePage() {
   const [activeCategory, setActiveCategory] = useState('All')
   const { totalItems } = useCart()
   const navigate = useNavigate()
+  const { user, logout } = useAuth()
 
   const filteredProducts =
     activeCategory === 'All'
@@ -41,20 +48,48 @@ function HomePage() {
         </nav>
 
         <div className="nav-actions">
-          <button
-            className="icon-button"
-            onClick={() => navigate('/')}
-          >
-            SEARCH
-          </button>
+  <button
+    className="icon-button"
+    onClick={() => navigate('/')}
+  >
+    SEARCH
+  </button>
 
-          <button
-            className="bag-button"
-            onClick={() => navigate('/cart')}
-          >
-            BAG ({totalItems})
-          </button>
-        </div>
+  <button
+    className="bag-button"
+    onClick={() => navigate('/cart')}
+  >
+    BAG ({totalItems})
+  </button>
+
+  {user ? (
+    <>
+      <button
+        className="icon-button"
+        onClick={() => navigate('/profile')}
+      >
+        {user.name.toUpperCase()}
+      </button>
+
+      <button
+        className="icon-button"
+        onClick={() => {
+          logout()
+          navigate('/login')
+        }}
+      >
+        LOG OUT
+      </button>
+    </>
+  ) : (
+    <button
+      className="icon-button"
+      onClick={() => navigate('/login')}
+    >
+      ACCOUNT
+    </button>
+  )}
+</div>
       </header>
 
       <main>
@@ -182,16 +217,29 @@ function HomePage() {
   )
 }
 
+
 function App() {
   return (
     <Routes>
       <Route path="/" element={<HomePage />} />
       <Route path="/products/:id" element={<ProductDetails />} />
       <Route path="/cart" element={<Cart />} />
-      <Route path="/checkout" element={<Checkout />} />
       <Route path="/order-success" element={<OrderSuccess />} />
+
+      {/* Protected routes */}
+      <Route element={<ProtectedRoute />}>
+        <Route path="/profile" element={<Profile />} />
+        <Route path="/checkout" element={<Checkout />} />
+      </Route>
+
+      {/* Authentication routes */}
+    
+      <Route path="/login" element={<Login />} />
+      <Route path="/register" element={<Register />} />
+      <Route path="/orders/:id" element={<OrderDetails />} />
     </Routes>
   )
 }
+
 
 export default App

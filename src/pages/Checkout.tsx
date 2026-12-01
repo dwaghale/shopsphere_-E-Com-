@@ -2,6 +2,7 @@
 import { useState, type FormEvent, type ChangeEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useCart } from '../context/CartContext'
+import axios from 'axios'
 import './Checkout.css'
 
 function Checkout() {
@@ -23,37 +24,63 @@ function Checkout() {
   const shipping = totalPrice >= 2999 ? 0 : 99
   const grandTotal = totalPrice + shipping
 
-const handleChange = (e: ChangeEvent<HTMLInputElement>) => {    setForm({ ...form, [e.target.name]: e.target.value })
-  }
+const handleChange = (e: ChangeEvent<HTMLInputElement>) => {
+  setForm({
+    ...form,
+    [e.target.name]: e.target.value,
+  })
+}
 
-  const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault()
+  
+const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
+  e.preventDefault()
 
-    if (!cartItems.length || placingOrder) return
+  if (!cartItems.length || placingOrder) return
 
-    setPlacingOrder(true)
+  setPlacingOrder(true)
 
-    const order = {
-      orderId: `SS${Date.now().toString().slice(-8)}`,
-      customer: form,
-      items: cartItems,
-      totalItems,
-      subtotal: totalPrice,
-      shipping,
-      grandTotal,
-      paymentMethod: 'Cash on Delivery',
-      orderDate: new Date().toISOString(),
+  try {
+    const token = localStorage.getItem('shopsphere_token')
+
+    if (!token) {
+      navigate('/login')
+      return
     }
 
-    try {
-      localStorage.setItem('shopsphere-last-order', JSON.stringify(order))
-      clearCart()
-      navigate('/order-success')
-    } catch {
-      alert('Unable to place your order. Please try again.')
-      setPlacingOrder(false)
+    const response = await axios.post(
+      '/api/orders',
+      {
+        customer: form,
+        items: cartItems,
+      },
+      {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      }
+    )
+
+    localStorage.setItem(
+      'shopsphere-last-order',
+      JSON.stringify(response.data.order)
+    )
+
+    clearCart()
+    navigate('/order-success')
+  } catch (error) {
+    if (axios.isAxiosError(error)) {
+      alert(
+        error.response?.data?.message ||
+        'Unable to place your order. Please try again.'
+      )
+    } else {
+      alert('Something went wrong. Please try again.')
     }
+
+    setPlacingOrder(false)
   }
+}
+
 
   if (cartItems.length === 0) {
     return (
