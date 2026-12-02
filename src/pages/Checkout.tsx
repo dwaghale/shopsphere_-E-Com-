@@ -5,6 +5,69 @@ import { useCart } from '../context/CartContext'
 import axios from 'axios'
 import './Checkout.css'
 
+type RazorpayPaymentResponse = {
+  razorpay_order_id: string
+  razorpay_payment_id: string
+  razorpay_signature: string
+}
+
+type RazorpayOptions = {
+  key: string
+  amount: number
+  currency: string
+  name: string
+  description: string
+  order_id: string
+  prefill: {
+    name: string
+    email: string
+    contact: string
+  }
+  theme: {
+    color: string
+  }
+  handler: (response: RazorpayPaymentResponse) => void
+  modal: {
+    ondismiss: () => void
+  }
+}
+
+type RazorpayInstance = {
+  open: () => void
+  on: (event: string, callback: (response: any) => void) => void
+}
+
+declare global {
+  interface Window {
+    Razorpay?: new (options: RazorpayOptions) => RazorpayInstance
+  }
+}
+
+function loadRazorpayScript(): Promise<boolean> {
+  return new Promise((resolve) => {
+    if (window.Razorpay) {
+      resolve(true)
+      return
+    }
+
+    const existingScript = document.getElementById('razorpay-checkout')
+
+    if (existingScript) {
+      existingScript.addEventListener('load', () => resolve(true))
+      existingScript.addEventListener('error', () => resolve(false))
+      return
+    }
+
+    const script = document.createElement('script')
+    script.id = 'razorpay-checkout'
+    script.src = 'https://checkout.razorpay.com/v1/checkout.js'
+    script.onload = () => resolve(true)
+    script.onerror = () => resolve(false)
+
+    document.body.appendChild(script)
+  })
+}
+
 function Checkout() {
   const { cartItems, totalPrice, totalItems, clearCart } = useCart()
   const navigate = useNavigate()
@@ -19,68 +82,179 @@ function Checkout() {
     pincode: '',
   })
 
+  const [paymentMethod, setPaymentMethod] = useState<
+    'Cash on Delivery' | 'Razorpay'
+  >('Cash on Delivery')
+
   const [placingOrder, setPlacingOrder] = useState(false)
 
   const shipping = totalPrice >= 2999 ? 0 : 99
   const grandTotal = totalPrice + shipping
 
-const handleChange = (e: ChangeEvent<HTMLInputElement>) => {
-  setForm({
-    ...form,
-    [e.target.name]: e.target.value,
-  })
-}
+  const handleChange = (e: ChangeEvent<HTMLInputElement>) => {
+    setForm({
+      ...form,
+      [e.target.name]: e.target.value,
+    })
+  }
 
-  
-const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
-  e.preventDefault()
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault()
 
-  if (!cartItems.length || placingOrder) return
+    if (!cartItems.length || placingOrder) return
 
-  setPlacingOrder(true)
+    setPlacingOrder(true)
 
-  try {
-    const token = localStorage.getItem('shopsphere_token')
+    try {
+      const token = localStorage.getItem('shopsphere_token')
 
-    if (!token) {
-      navigate('/login')
-      return
-    }
+      if (!token) {
+        navigate('/login')
+        return
+      }
 
-    const response = await axios.post(
-      '/api/orders',
-      {
-        customer: form,
-        items: cartItems,
-      },
-      {
-        headers: {
-          Authorization: `Bearer ${token}`,
+      const headers = {
+        Authorization: `Bearer ${token}`,
+      }
+
+      // Existing Cash on Delivery flow
+      if (paymentMethod === 'Cash on Delivery') {
+        const response = await axios.post(
+          '/api/orders',
+          {
+            customer: form,
+            items: cartItems,
+            paymentMethod: 'Cash on Delivery',
+          },
+          { headers }
+        )
+
+        localStorage.setItem(
+          'shopsphere-last-order',
+          JSON.stringify(response.data.order)
+        )
+
+        clearCart()
+        navigate('/order-success')
+        return
+      }
+
+      // Load Razorpay Checkout
+      const scriptLoaded = await loadRazorpayScript()
+
+      if (!scriptLoaded || !window.Razorpay) {
+        throw new Error('Unable to load Razorpay Checkout. Please try again.')
+      }
+
+      // Create Razorpay order on our backend
+      const response = await axios.post(
+        '/api/orders/razorpay/create-order',
+        {
+          customer: form,
+          items: cartItems,
+        },
+        { headers }
+      )
+
+      const {
+        keyId,
+        amount,
+        currency,
+        razorpayOrderId,
+      } = response.data
+
+      if (!keyId || !razorpayOrderId) {
+        throw new Error('Unable to initialize online payment.')
+      }
+
+      const options: RazorpayOptions = {
+        key: keyId,
+        amount,
+        currency,
+        name: 'ShopSphere',
+        description: 'Order Payment',
+        order_id: razorpayOrderId,
+
+        prefill: {
+          name: form.fullName,
+          email: form.email,
+          contact: form.phone,
+        },
+
+        theme: {
+          color: '#171717',
+        },
+
+        handler: async (paymentResponse) => {
+          try {
+            // Verify payment on our backend
+            const verificationResponse = await axios.post(
+              '/api/orders/razorpay/verify',
+              paymentResponse,
+              { headers }
+            )
+
+            const verifiedOrder = verificationResponse.data.order
+
+            localStorage.setItem(
+              'shopsphere-last-order',
+              JSON.stringify(verifiedOrder)
+            )
+
+            clearCart()
+            navigate('/order-success')
+          } catch (error) {
+            console.error('Payment verification failed:', error)
+            setPlacingOrder(false)
+
+            alert(
+              axios.isAxiosError(error)
+                ? error.response?.data?.message ||
+                    'Payment verification failed. Please contact support.'
+                : 'Payment verification failed. Please contact support.'
+            )
+          }
+        },
+
+        modal: {
+          ondismiss: () => {
+            setPlacingOrder(false)
+          },
         },
       }
-    )
 
-    localStorage.setItem(
-      'shopsphere-last-order',
-      JSON.stringify(response.data.order)
-    )
+      const razorpay = new window.Razorpay(options)
 
-    clearCart()
-    navigate('/order-success')
-  } catch (error) {
-    if (axios.isAxiosError(error)) {
-      alert(
-        error.response?.data?.message ||
-        'Unable to place your order. Please try again.'
-      )
-    } else {
-      alert('Something went wrong. Please try again.')
+      razorpay.on('payment.failed', (response) => {
+        console.error('Razorpay payment failed:', response)
+        setPlacingOrder(false)
+
+        alert(
+          response.error?.description ||
+            'Payment failed. Please try again.'
+        )
+      })
+
+      razorpay.open()
+    } catch (error) {
+      console.error('Checkout error:', error)
+
+      if (axios.isAxiosError(error)) {
+        alert(
+          error.response?.data?.message ||
+            'Unable to place your order. Please try again.'
+        )
+      } else {
+        alert(
+          error instanceof Error
+            ? error.message
+            : 'Something went wrong. Please try again.'
+        )
+      }
+
+      setPlacingOrder(false)
     }
-
-    setPlacingOrder(false)
   }
-}
-
 
   if (cartItems.length === 0) {
     return (
@@ -219,16 +393,38 @@ const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
             <span className="checkout-step">03</span>
             <div>
               <h2>Payment method</h2>
-              <p>Simple, secure and convenient.</p>
+              <p>Choose how you want to pay.</p>
             </div>
 
-            <div className="payment-option">
+            <label className="payment-option">
               <div>
                 <strong>Cash on Delivery</strong>
                 <p>Pay when your order arrives.</p>
               </div>
-              <span>✓</span>
-            </div>
+
+              <input
+                type="radio"
+                name="paymentMethod"
+                value="Cash on Delivery"
+                checked={paymentMethod === 'Cash on Delivery'}
+                onChange={() => setPaymentMethod('Cash on Delivery')}
+              />
+            </label>
+
+            <label className="payment-option">
+              <div>
+                <strong>Pay Online with Razorpay</strong>
+                <p>Pay securely using UPI, cards or net banking.</p>
+              </div>
+
+              <input
+                type="radio"
+                name="paymentMethod"
+                value="Razorpay"
+                checked={paymentMethod === 'Razorpay'}
+                onChange={() => setPaymentMethod('Razorpay')}
+              />
+            </label>
           </section>
 
           <button
@@ -236,7 +432,11 @@ const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
             className="place-order-button"
             disabled={placingOrder}
           >
-            {placingOrder ? 'PLACING ORDER...' : `PLACE ORDER — ₹${grandTotal.toLocaleString('en-IN')}`}
+            {placingOrder
+              ? 'PROCESSING...'
+              : paymentMethod === 'Razorpay'
+                ? `PAY ₹${grandTotal.toLocaleString('en-IN')}`
+                : `PLACE ORDER — ₹${grandTotal.toLocaleString('en-IN')}`}
           </button>
 
           <p className="checkout-terms">

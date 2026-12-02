@@ -8,6 +8,8 @@ import {
   cancelOrder,
   getAllOrders,
   updateOrderStatus,
+  createRazorpayOrder,
+  verifyRazorpayPayment,
 } from '../controllers/orderController.js'
 
 import authMiddleware from '../middleware/authMiddleware.js'
@@ -17,7 +19,8 @@ const router = express.Router()
 
 // All order routes require login
 router.use(authMiddleware)
-
+router.post('/razorpay/create-order', createRazorpayOrder)
+router.post('/razorpay/verify', verifyRazorpayPayment)
 // Customer routes
 router.post('/', createOrder)
 router.get('/my-orders', getMyOrders)

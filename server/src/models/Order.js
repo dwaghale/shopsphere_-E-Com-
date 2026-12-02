@@ -59,7 +59,7 @@ const orderSchema = new mongoose.Schema(
 
     paymentMethod: {
       type: String,
-      enum: ['Cash on Delivery'],
+      enum: ['Cash on Delivery', 'Razorpay'],
       default: 'Cash on Delivery',
     },
 
@@ -67,6 +67,21 @@ const orderSchema = new mongoose.Schema(
       type: String,
       enum: ['Pending', 'Paid'],
       default: 'Pending',
+    },
+
+    razorpayOrderId: {
+      type: String,
+      default: null,
+    },
+
+    razorpayPaymentId: {
+      type: String,
+      default: null,
+    },
+
+    razorpaySignature: {
+      type: String,
+      default: null,
     },
 
     status: {
