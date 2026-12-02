@@ -16,6 +16,7 @@ import ProtectedRoute from './components/ProtectedRoute'
 import AdminRoute from './components/AdminRoute'
 import OrderDetails from './pages/OrderDetails'
 import AdminDashboard from './pages/AdminDashboard'
+import AdminOrders from './pages/AdminOrders'
 import './App.css'
 
 function HomePage() {
@@ -271,8 +272,9 @@ function App() {
       </Route>
 
       <Route element={<AdminRoute />}>
-  <Route path="/admin" element={<AdminDashboard />} />
-</Route>
+      <Route path="/admin" element={<AdminDashboard />} />
+      <Route path="/admin/orders" element={<AdminOrders />} />
+      </Route>
 
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<Register />} />

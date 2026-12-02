@@ -1,22 +1,33 @@
 
 import express from 'express'
+
 import {
   createOrder,
   getMyOrders,
   getOrderById,
   cancelOrder,
+  getAllOrders,
+  updateOrderStatus,
 } from '../controllers/orderController.js'
 
 import authMiddleware from '../middleware/authMiddleware.js'
+import adminMiddleware from '../middleware/adminMiddleware.js'
 
 const router = express.Router()
 
 // All order routes require login
 router.use(authMiddleware)
 
+// Customer routes
 router.post('/', createOrder)
 router.get('/my-orders', getMyOrders)
-router.get('/:id', getOrderById)
 router.patch('/:id/cancel', cancelOrder)
+
+// Admin routes
+router.get('/admin/all', adminMiddleware, getAllOrders)
+router.patch('/admin/:id/status', adminMiddleware, updateOrderStatus)
+
+// Get one order belonging to the logged-in customer
+router.get('/:id', getOrderById)
 
 export default router

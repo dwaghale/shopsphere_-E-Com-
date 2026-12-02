@@ -8,14 +8,12 @@ export const createOrder = async (req, res) => {
   try {
     const { customer, items, paymentMethod } = req.body
 
-    // Check customer details and cart items
     if (!customer || !items || !Array.isArray(items) || items.length === 0) {
       return res.status(400).json({
         message: 'Customer details and cart items are required.',
       })
     }
 
-    // Validate customer details
     const requiredFields = [
       'fullName',
       'email',
@@ -34,47 +32,47 @@ export const createOrder = async (req, res) => {
       }
     }
 
-   // Verify products using MongoDB
-const verifiedItems = []
+    // Verify products using MongoDB
+    const verifiedItems = []
 
-for (const item of items) {
-  const product = await Product.findOne({
-    id: Number(item.id),
-  })
+    for (const item of items) {
+      const product = await Product.findOne({
+        id: Number(item.id),
+      })
 
-  if (!product) {
-    return res.status(400).json({
-      message: 'Invalid product in cart.',
-    })
-  }
+      if (!product) {
+        return res.status(400).json({
+          message: 'Invalid product in cart.',
+        })
+      }
 
-  const quantity = Number(item.quantity)
+      const quantity = Number(item.quantity)
 
-  if (!Number.isInteger(quantity) || quantity < 1 || quantity > 20) {
-    return res.status(400).json({
-      message: 'Invalid product quantity.',
-    })
-  }
+      if (!Number.isInteger(quantity) || quantity < 1 || quantity > 20) {
+        return res.status(400).json({
+          message: 'Invalid product quantity.',
+        })
+      }
 
-  if (
-    typeof item.selectedSize !== 'string' ||
-    !item.selectedSize.trim()
-  ) {
-    return res.status(400).json({
-      message: 'Invalid product size.',
-    })
-  }
+      if (
+        typeof item.selectedSize !== 'string' ||
+        !item.selectedSize.trim()
+      ) {
+        return res.status(400).json({
+          message: 'Invalid product size.',
+        })
+      }
 
-  verifiedItems.push({
-    id: product.id,
-    name: product.name,
-    category: product.category,
-    price: product.price,
-    image: product.image,
-    selectedSize: item.selectedSize.trim(),
-    quantity,
-  })
-}
+      verifiedItems.push({
+        id: product.id,
+        name: product.name,
+        category: product.category,
+        price: product.price,
+        image: product.image,
+        selectedSize: item.selectedSize.trim(),
+        quantity,
+      })
+    }
 
     // Validate payment method
     if (paymentMethod && paymentMethod !== 'Cash on Delivery') {
@@ -83,7 +81,7 @@ for (const item of items) {
       })
     }
 
-    // Calculate order totals using verified items
+    // Calculate order totals
     const subtotal = verifiedItems.reduce(
       (total, item) => total + item.price * item.quantity,
       0
@@ -163,6 +161,7 @@ export const getOrderById = async (req, res) => {
     })
   }
 }
+
 // Cancel an order belonging to the logged-in user
 export const cancelOrder = async (req, res) => {
   try {
@@ -193,6 +192,70 @@ export const cancelOrder = async (req, res) => {
   } catch (error) {
     return res.status(400).json({
       message: 'Unable to cancel this order.',
+    })
+  }
+}
+
+// ADMIN: Get all customer orders
+export const getAllOrders = async (req, res) => {
+  try {
+    const orders = await Order.find()
+      .populate('user', 'name email')
+      .sort({ createdAt: -1 })
+
+    return res.status(200).json({
+      count: orders.length,
+      orders,
+    })
+  } catch (error) {
+    console.error('Get all orders error:', error.message)
+
+    return res.status(500).json({
+      message: 'Unable to retrieve all orders.',
+    })
+  }
+}
+
+// ADMIN: Update an order's status
+export const updateOrderStatus = async (req, res) => {
+  try {
+    const { status } = req.body
+
+    const allowedStatuses = [
+      'Placed',
+      'Processing',
+      'Shipped',
+      'Delivered',
+      'Cancelled',
+    ]
+
+    if (!allowedStatuses.includes(status)) {
+      return res.status(400).json({
+        message: 'Invalid order status.',
+        allowedStatuses,
+      })
+    }
+
+    const order = await Order.findById(req.params.id)
+
+    if (!order) {
+      return res.status(404).json({
+        message: 'Order not found.',
+      })
+    }
+
+    order.status = status
+    await order.save()
+
+    return res.status(200).json({
+      message: 'Order status updated successfully.',
+      order,
+    })
+  } catch (error) {
+    console.error('Update order status error:', error.message)
+
+    return res.status(400).json({
+      message: 'Unable to update order status.',
     })
   }
 }
