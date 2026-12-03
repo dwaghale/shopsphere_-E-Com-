@@ -15,6 +15,14 @@ const app = express()
 
 // Middleware
 app.use(cors())
+
+// Razorpay webhook must receive the raw request body.
+// Keep this BEFORE express.json().
+app.use(
+  '/api/orders/razorpay/webhook',
+  express.raw({ type: 'application/json' })
+)
+
 app.use(express.json())
 
 // Test route
@@ -22,7 +30,7 @@ app.get('/', (req, res) => {
   res.send('ShopSphere API is running!')
 })
 
-// Authentication routes
+// API routes
 app.use('/api/auth', authRoutes)
 app.use('/api/orders', orderRoutes)
 app.use('/api/products', productRoutes)
